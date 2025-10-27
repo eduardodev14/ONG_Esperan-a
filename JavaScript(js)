@@ -1,0 +1,98 @@
+// main.js — Entrega III: Interatividade e SPA
+document.addEventListener("DOMContentLoaded", () => {
+  const main = document.querySelector("main");
+  const navLinks = document.querySelectorAll("nav a");
+
+  // --- SPA BÁSICA ---
+  navLinks.forEach(link => {
+    link.addEventListener("click", e => {
+      e.preventDefault();
+      const url = link.getAttribute("href");
+      loadPage(url);
+      window.history.pushState({ page: url }, "", url);
+    });
+  });
+
+  window.addEventListener("popstate", e => {
+    if (e.state && e.state.page) loadPage(e.state.page);
+  });
+
+  async function loadPage(url) {
+    const response = await fetch(url);
+    const html = await response.text();
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, "text/html");
+    const newMain = doc.querySelector("main");
+    main.innerHTML = newMain.innerHTML;
+    initPageFeatures(url); // reativa scripts da nova página
+  }
+
+  // --- SISTEMA DE TEMPLATE SIMPLES ---
+  function renderTemplate(type, data) {
+    const templates = {
+      alert: (msg, type = "info") =>
+        `<div class="alert alert--${type}"><span>${msg}</span></div>`
+    };
+    return templates[type] ? templates[type](data.message, data.kind) : "";
+  }
+
+  // --- INICIALIZAÇÃO DE FUNCIONALIDADES ---
+  function initPageFeatures(page) {
+    if (page.includes("cadastro.html")) initFormValidation();
+  }
+
+  // --- FORM VALIDATION COM FEEDBACK VISUAL ---
+  function initFormValidation() {
+    const form = document.querySelector("form");
+    if (!form) return;
+
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const alertBox = document.querySelector(".alert");
+      if (alertBox) alertBox.remove();
+
+      const nome = form.nome.value.trim();
+      const email = form.email.value.trim();
+      const cpf = form.cpf.value.trim();
+      const telefone = form.telefone.value.trim();
+      const cep = form.cep.value.trim();
+
+      let errors = [];
+
+      if (nome.length < 3) errors.push("Nome deve ter ao menos 3 caracteres.");
+      if (!/^[^@]+@[^@]+\\.[a-z]{2,}$/.test(email))
+        errors.push("E-mail inválido.");
+      if (!/^\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}$/.test(cpf))
+        errors.push("CPF deve estar no formato 000.000.000-00.");
+      if (!/^\\(\\d{2}\\)\\s\\d{4,5}-\\d{4}$/.test(telefone))
+        errors.push("Telefone deve estar no formato (00) 00000-0000.");
+      if (!/^\\d{5}-\\d{3}$/.test(cep))
+        errors.push("CEP deve estar no formato 00000-000.");
+
+      if (errors.length) {
+        const errorHTML = renderTemplate("alert", {
+          message: errors.join("<br>"),
+          kind: "error"
+        });
+        form.insertAdjacentHTML("beforebegin", errorHTML);
+      } else {
+        const successHTML = renderTemplate("alert", {
+          message: "Cadastro realizado com sucesso!",
+          kind: "success"
+        });
+        form.insertAdjacentHTML("beforebegin", successHTML);
+        saveFormData(form);
+        form.reset();
+      }
+    });
+  }
+
+  // --- ARMAZENAMENTO LOCAL ---
+  function saveFormData(form) {
+    const data = Object.fromEntries(new FormData(form).entries());
+    localStorage.setItem("cadastroUsuario", JSON.stringify(data));
+  }
+
+  // Inicializa a página atual
+  initPageFeatures(window.location.pathname);
+});
